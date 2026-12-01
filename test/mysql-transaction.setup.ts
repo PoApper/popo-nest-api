@@ -30,6 +30,11 @@ jest.mock('../src/config/configurations', () => {
               : value;
           });
       }
+      // Match the production connection: UTC DATETIMEs and a UTC session.
+      const mysql2 = jest.requireActual<typeof import('mysql2')>('mysql2');
+      const { withUtcSession } = jest.requireActual<
+        typeof import('../src/database/utc-session')
+      >('../src/database/utc-session');
       return {
         ...actual.default(),
         database: {
@@ -42,6 +47,9 @@ jest.mock('../src/config/configurations', () => {
           entities: ['src/**/*.entity.ts'],
           synchronize: true,
           dropSchema: true,
+          timezone: 'Z',
+          connectorPackage: 'mysql2',
+          driver: withUtcSession(mysql2),
           charset: 'utf8mb4',
           extra: { connectionLimit: 1 },
           retryAttempts: 1,
