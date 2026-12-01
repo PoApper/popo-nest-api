@@ -1,8 +1,8 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { Between } from 'typeorm';
-import * as moment from 'moment';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 
+import { parseServiceDate, serviceNow } from '../common/time';
+import { inDateRange, inServiceRange } from '../common/date-range';
 import { ReservePlaceService } from '../popo/reservation/place/reserve.place.service';
 import { Public } from '../common/public-guard.decorator';
 
@@ -29,19 +29,19 @@ export class ReservationPlaceStatisticsController {
   })
   @Get()
   async getPlaceReservationCounts(@Query() query) {
-    const query_start = moment(query.start);
-    const query_end = moment(query.end);
+    const query_start = parseServiceDate(query.start);
+    const query_end = parseServiceDate(query.end);
 
     const data = {};
     const query_idx = query_start;
 
     while (query_idx.isBefore(query_end)) {
       const target_month = query_idx.format('YYYY-MM');
-      const target_start_date = query_idx.format('YYYY-MM-DD');
-      const target_end_date = query_idx.add(1, 'M').format('YYYY-MM-DD');
+      const target_start = query_idx.toDate();
+      const target_end = query_idx.add(1, 'M').toDate();
 
       data[target_month] = await this.reservePlaceService.count({
-        createdAt: Between(target_start_date, target_end_date),
+        createdAt: inDateRange(target_start, target_end),
       });
     }
 
@@ -57,26 +57,15 @@ export class ReservationPlaceStatisticsController {
   })
   @Get('count')
   async countInfo() {
-    moment.updateLocale('en', {
-      week: {
-        dow: 1, // Monday is the first day of the week.
-      },
-    });
-
+    const now = serviceNow();
     const totalReservationCnt = await this.reservePlaceService.count();
 
     const todayReservationCnt = await this.reservePlaceService.count({
-      createdAt: Between(
-        moment().startOf('day').toDate(),
-        moment().endOf('day').toDate(),
-      ),
+      createdAt: inServiceRange('day', now),
     });
 
     const thisWeekReservationCnt = await this.reservePlaceService.count({
-      createdAt: Between(
-        moment().startOf('week').toDate(),
-        moment().endOf('week').toDate(),
-      ),
+      createdAt: inServiceRange('isoWeek', now),
     });
 
     return {

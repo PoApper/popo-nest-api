@@ -1,4 +1,9 @@
-import * as moment from 'moment-timezone';
+import {
+  Moment,
+  parseServiceTime,
+  serviceNow,
+  toServiceTime,
+} from '../common/time';
 
 // TODO: reserve.place.entity 의 endTime이 0000 이 아닌 2400으로 저장된다면 이 함수 지워도 됨
 export function timeStringToMinutes(time: string, isEnd = false): number {
@@ -153,20 +158,18 @@ export function isOnOpeningHours(
 
 export function getReservationDaysUntil(
   date: string,
-  now: moment.Moment | Date | string = moment().tz('Asia/Seoul'),
+  now: Moment | Date | string = serviceNow(),
 ): number | null {
   if (!/^\d{8}$/.test(date)) {
     return null;
   }
 
-  const reservationDate = moment.tz(date, 'YYYYMMDD', true, 'Asia/Seoul');
+  const reservationDate = parseServiceTime(date, 'YYYYMMDD');
   if (!reservationDate.isValid()) {
     return null;
   }
 
-  const today = moment.isMoment(now)
-    ? now.clone().tz('Asia/Seoul')
-    : moment(now).tz('Asia/Seoul');
+  const today = toServiceTime(now);
 
   return reservationDate.startOf('day').diff(today.startOf('day'), 'days');
 }
@@ -174,7 +177,7 @@ export function getReservationDaysUntil(
 export function isReservationLeadTimeSatisfied(
   date: string,
   reservationRequiredDays?: number,
-  now?: moment.Moment | Date | string,
+  now?: Moment | Date | string,
 ): boolean {
   const requiredDays = Number(reservationRequiredDays) || 0;
   if (requiredDays <= 0) {

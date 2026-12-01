@@ -28,7 +28,7 @@ import { Roles } from '../../../auth/authroization/roles.decorator';
 import { RolesGuard } from '../../../auth/authroization/roles.guard';
 import { EquipService } from '../../equip/equip.service';
 import { JwtPayload } from '../../../auth/strategies/jwt.payload';
-import * as moment from 'moment-timezone';
+import { serviceNow } from '../../../common/time';
 import { EntityManager } from 'typeorm';
 import { Public } from 'src/common/public-guard.decorator';
 import { User } from 'src/popo/common/user.decorator';
@@ -236,7 +236,7 @@ export class ReserveEquipController {
       if (reservation.bookerId == user.uuid) {
         // if the reservation is in the past, deny delete
         const reservationEndTime = reservation.date + reservation.endTime;
-        const currentTime = moment().tz('Asia/Seoul').format('YYYYMMDDHHmm');
+        const currentTime = serviceNow().format('YYYYMMDDHHmm');
 
         if (reservationEndTime < currentTime) {
           throw new BadRequestException('Cannot delete past reservation');

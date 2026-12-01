@@ -1,3 +1,7 @@
+import * as mysql2 from 'mysql2';
+
+import { withUtcSession } from '../database/utc-session';
+
 export default () => {
   const isTest = process.env.NODE_ENV === 'test';
   const isProd = process.env.NODE_ENV === 'prod';
@@ -23,6 +27,10 @@ export default () => {
         : ['dist/**/*.entity.js'], // ✅ 프로덕션 환경에서는 컴파일된 JS 파일 포함
       synchronize: isTest ? true : process.env.DATABASE_SYNC === 'true', // 테스트 환경에서는 항상 true
       dropSchema: isTest, // ✅ 테스트 시 DB 초기화
+      // DATETIME은 UTC로 읽고 쓴다. 생략하면 프로세스 TZ를 따라 해석이 바뀐다.
+      timezone: isTest ? undefined : 'Z',
+      connectorPackage: isTest ? undefined : 'mysql2',
+      driver: isTest ? undefined : withUtcSession(mysql2),
       charset: isTest ? undefined : 'utf8mb4', // 테스트 환경인 SQLite는 기본적으로 MYSQL의 utf8mb4까지 커버하므로 따로 설정 필요하지 않음
 
       extra: isTest

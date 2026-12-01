@@ -9,8 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import * as moment from 'moment';
 
+import { serviceNow } from '../../common/time';
 import { EquipService } from './equip.service';
 import { EquipOwner } from './equip.meta';
 import { EquipmentDto, EquipmentImageDto } from './equip.dto';
@@ -48,7 +48,7 @@ export class EquipController {
     @Body() dto: EquipmentImageDto,
   ) {
     const image_url = await this.fileService.uploadFile(
-      `equip/${uuid}/${moment().format('YYYY-MM-DD/HH:mm:ss')}`,
+      `equip/${uuid}/${serviceNow().format('YYYY-MM-DD/HH:mm:ss')}`,
       dto.image,
     );
     await this.equipService.updateImageUrl(uuid, image_url);

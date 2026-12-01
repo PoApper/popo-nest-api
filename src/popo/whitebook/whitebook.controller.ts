@@ -15,7 +15,7 @@ import { WhitebookService } from './whitebook.service';
 import { WhitebookDto } from './whitebook.dto';
 import { FileBody } from 'src/file/file-body.decorator';
 import { FileService } from '../../file/file.service';
-import * as moment from 'moment';
+import { serviceNow } from '../../common/time';
 import { ApiCookieAuth } from '@nestjs/swagger';
 import { Public } from '../../common/public-guard.decorator';
 import { UserType } from '../user/user.meta';
@@ -38,7 +38,7 @@ export class WhitebookController {
   async create(@Body() dto: WhitebookDto) {
     if (dto.pdfFile) {
       const pdfUrl = await this.fileService.uploadFile(
-        `whitebook/${dto.title}/${moment().format('YYYY-MM-DD/HH:mm:ss')}`,
+        `whitebook/${dto.title}/${serviceNow().format('YYYY-MM-DD/HH:mm:ss')}`,
         dto.pdfFile,
       );
       dto.link = pdfUrl;
@@ -96,7 +96,7 @@ export class WhitebookController {
   async update(@Param('uuid') uuid: string, @Body() dto: WhitebookDto) {
     if (dto.pdfFile) {
       const pdfUrl = await this.fileService.uploadFile(
-        `whitebook/${dto.title}/${moment().format('YYYY-MM-DD/HH:mm:ss')}`,
+        `whitebook/${dto.title}/${serviceNow().format('YYYY-MM-DD/HH:mm:ss')}`,
         dto.pdfFile,
       );
       dto.link = pdfUrl;

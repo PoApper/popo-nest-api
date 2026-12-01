@@ -2,13 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import * as moment from 'moment';
 
 import { FcmService } from '../fcm/fcm.service';
 import { ReservePlace } from '../popo/reservation/place/reserve.place.entity';
 import { ReserveEquip } from '../popo/reservation/equip/reserve.equip.entity';
 import { ReservationStatus } from '../popo/reservation/reservation.meta';
 import { EquipService } from '../popo/equip/equip.service';
+import { serviceNow } from '../common/time';
 
 export enum NotificationType {
   PLACE_RESERVATION = 'place_reservation',
@@ -31,7 +31,7 @@ export class NotificationService {
   @Cron(CronExpression.EVERY_MINUTE)
   async checkUpcomingReservations() {
     // 15분 전 예약 탐색
-    const now = moment();
+    const now = serviceNow();
     const fifteenMinutesLater = now.clone().add(15, 'minutes');
     const targetTime = fifteenMinutesLater.format('HHmm');
 

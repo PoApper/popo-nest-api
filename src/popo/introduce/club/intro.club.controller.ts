@@ -10,9 +10,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Between } from 'typeorm';
-import * as moment from 'moment';
 
+import { serviceNow } from '../../../common/time';
+import { inServiceRange } from '../../../common/date-range';
 import { IntroClubService } from './intro.club.service';
 import { RolesGuard } from '../../../auth/authroization/roles.guard';
 import { Roles } from '../../../auth/authroization/roles.decorator';
@@ -47,7 +47,7 @@ export class IntroClubController {
   @FileBody('image')
   async uploadImage(@Param('uuid') uuid: string, @Body() dto: ClubImageDto) {
     const imageUrl = await this.fileService.uploadFile(
-      `club/${uuid}/${moment().format('YYYY-MM-DD/HH:mm:ss')}`,
+      `club/${uuid}/${serviceNow().format('YYYY-MM-DD/HH:mm:ss')}`,
       dto.image,
     );
     await this.introClubService.updateImageUrl(uuid, imageUrl);
@@ -65,10 +65,7 @@ export class IntroClubController {
   getTodayVisited() {
     return this.introClubService.find({
       where: {
-        updatedAt: Between(
-          moment().startOf('day').toDate(),
-          moment().endOf('day').toDate(),
-        ),
+        updatedAt: inServiceRange('day', serviceNow()),
       },
     });
   }

@@ -6,7 +6,7 @@ import { WhitebookDto } from './whitebook.dto';
 import { FileService } from 'src/file/file.service';
 import { MemoryStoredFile } from 'nestjs-form-data';
 import { NestjsFormDataModule } from 'nestjs-form-data';
-import * as moment from 'moment';
+import { serviceNow } from '../../common/time';
 import { Whitebook } from './whitebook.entity';
 import { UpdateResult } from 'typeorm';
 
@@ -62,7 +62,7 @@ describe('WhitebookController', () => {
   });
 
   const generatePdfUrl = (title: string): string =>
-    `whitebook/${title}/${moment().format('YYYY-MM-DD/HH:mm:ss')}`;
+    `whitebook/${title}/${serviceNow().format('YYYY-MM-DD/HH:mm:ss')}`;
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
