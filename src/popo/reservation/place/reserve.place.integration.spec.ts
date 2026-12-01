@@ -1258,6 +1258,40 @@ describe('ReservePlaceModule - Integration Test', () => {
       expect(totalCount).toBe(3);
       expect(placeACount).toBe(2);
     });
+
+    it('should page through createdAt ties in uuid order', async () => {
+      const repo = app.get(DataSource).getRepository(ReservePlace);
+      const all = await repo.find();
+      await repo.update(
+        all.map(({ uuid }) => uuid),
+        { createdAt: new Date('2024-12-01T00:00:00Z') },
+      );
+      const uuids = all.map(({ uuid }) => uuid).sort();
+
+      for (const [direction, expected] of [
+        ['ASC', uuids],
+        ['DESC', [...uuids].reverse()],
+      ] as const) {
+        const paged = [];
+        for (let skip = 0; skip < uuids.length; skip++) {
+          const page = await reservePlaceController.getAll(
+            null,
+            null,
+            skip,
+            1,
+            null,
+            null,
+            null,
+            null,
+            null,
+            'createdAt',
+            direction,
+          );
+          paged.push(...page.map(({ uuid }) => uuid));
+        }
+        expect(paged).toEqual(expected);
+      }
+    });
   });
 
   describe('delete', () => {
