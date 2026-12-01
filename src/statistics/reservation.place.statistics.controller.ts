@@ -1,8 +1,8 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { Between } from 'typeorm';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import { serviceNow, toServiceTime } from '../common/time';
+import { inDateRange, inServiceRange } from '../common/date-range';
 import { ReservePlaceService } from '../popo/reservation/place/reserve.place.service';
 import { Public } from '../common/public-guard.decorator';
 
@@ -41,7 +41,7 @@ export class ReservationPlaceStatisticsController {
       const target_end = query_idx.add(1, 'M').toDate();
 
       data[target_month] = await this.reservePlaceService.count({
-        createdAt: Between(target_start, target_end),
+        createdAt: inDateRange(target_start, target_end),
       });
     }
 
@@ -57,20 +57,15 @@ export class ReservationPlaceStatisticsController {
   })
   @Get('count')
   async countInfo() {
+    const now = serviceNow();
     const totalReservationCnt = await this.reservePlaceService.count();
 
     const todayReservationCnt = await this.reservePlaceService.count({
-      createdAt: Between(
-        serviceNow().startOf('day').toDate(),
-        serviceNow().endOf('day').toDate(),
-      ),
+      createdAt: inServiceRange('day', now),
     });
 
     const thisWeekReservationCnt = await this.reservePlaceService.count({
-      createdAt: Between(
-        serviceNow().startOf('isoWeek').toDate(),
-        serviceNow().endOf('isoWeek').toDate(),
-      ),
+      createdAt: inServiceRange('isoWeek', now),
     });
 
     return {

@@ -10,9 +10,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Between } from 'typeorm';
 
 import { serviceNow } from '../../../common/time';
+import { inServiceRange } from '../../../common/date-range';
 import { IntroClubService } from './intro.club.service';
 import { RolesGuard } from '../../../auth/authroization/roles.guard';
 import { Roles } from '../../../auth/authroization/roles.decorator';
@@ -65,10 +65,7 @@ export class IntroClubController {
   getTodayVisited() {
     return this.introClubService.find({
       where: {
-        updatedAt: Between(
-          serviceNow().startOf('day').toDate(),
-          serviceNow().endOf('day').toDate(),
-        ),
+        updatedAt: inServiceRange('day', serviceNow()),
       },
     });
   }

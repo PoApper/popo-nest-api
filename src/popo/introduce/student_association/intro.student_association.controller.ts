@@ -10,9 +10,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import { Between } from 'typeorm';
 
 import { serviceNow } from '../../../common/time';
+import { inServiceRange } from '../../../common/date-range';
 import { IntroStudentAssociationService } from './intro.student_association.service';
 import {
   CreateIntroStudentAssociationDto,
@@ -73,10 +73,7 @@ export class IntroStudentAssociationController {
   getTodayVisited() {
     return this.introStudentAssociationService.find({
       where: {
-        updatedAt: Between(
-          serviceNow().startOf('day').toDate(),
-          serviceNow().endOf('day').toDate(),
-        ),
+        updatedAt: inServiceRange('day', serviceNow()),
       },
     });
   }

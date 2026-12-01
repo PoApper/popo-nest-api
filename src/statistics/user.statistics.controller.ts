@@ -1,8 +1,8 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { Between } from 'typeorm';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import { serviceNow, toServiceTime } from '../common/time';
+import { inDateRange, inServiceRange } from '../common/date-range';
 import { UserService } from '../popo/user/user.service';
 import { Public } from '../common/public-guard.decorator';
 
@@ -43,7 +43,7 @@ export class UserStatisticsController {
       console.log(target_month, target_start, target_end);
 
       data[target_month] = await this.userService.count({
-        createdAt: Between(target_start, target_end),
+        createdAt: inDateRange(target_start, target_end),
       });
     }
 
@@ -60,32 +60,21 @@ export class UserStatisticsController {
   })
   @Get('count')
   async countInfo() {
+    const now = serviceNow();
     const totalUserCnt = await this.userService.count();
 
     const todayRegisterUserCnt = await this.userService.count({
-      createdAt: Between(
-        serviceNow().startOf('day').toDate(),
-        serviceNow().endOf('day').toDate(),
-      ),
+      createdAt: inServiceRange('day', now),
     });
     const todayLoginUserCnt = await this.userService.count({
-      lastLoginAt: Between(
-        serviceNow().startOf('day').toDate(),
-        serviceNow().endOf('day').toDate(),
-      ),
+      lastLoginAt: inServiceRange('day', now),
     });
 
     const thisWeekRegisterUserCnt = await this.userService.count({
-      createdAt: Between(
-        serviceNow().startOf('isoWeek').toDate(),
-        serviceNow().endOf('isoWeek').toDate(),
-      ),
+      createdAt: inServiceRange('isoWeek', now),
     });
     const thisWeekLoginUserCnt = await this.userService.count({
-      lastLoginAt: Between(
-        serviceNow().startOf('isoWeek').toDate(),
-        serviceNow().endOf('isoWeek').toDate(),
-      ),
+      lastLoginAt: inServiceRange('isoWeek', now),
     });
 
     return {

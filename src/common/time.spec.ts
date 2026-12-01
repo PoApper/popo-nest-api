@@ -26,6 +26,16 @@ describe('time', () => {
     expect(toServiceTime(new Date('2026-12-08T16:30:00Z')).format('HHmm')).toBe(
       '0130',
     );
+    expect(toServiceTime('202612').toISOString()).toBe(
+      '2026-11-30T15:00:00.000Z',
+    );
+    const elsewhere = toServiceTime(new Date('2026-12-08T16:30:00Z')).tz(
+      'America/New_York',
+    );
+    const converted = toServiceTime(elsewhere);
+    expect(converted.valueOf()).toBe(elsewhere.valueOf());
+    expect(converted.format('HH:mm')).toBe('01:30');
+    expect(elsewhere.format('HH:mm')).toBe('11:30');
     expect(parseServiceTime('20261209', 'YYYYMMDD').toISOString()).toBe(
       '2026-12-08T15:00:00.000Z',
     );
