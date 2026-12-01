@@ -1,4 +1,9 @@
-import { parseServiceTime, serviceNow, toServiceTime } from './time';
+import {
+  parseServiceDate,
+  parseServiceTime,
+  serviceNow,
+  toServiceTime,
+} from './time';
 
 describe('time', () => {
   afterEach(() => {
@@ -40,5 +45,16 @@ describe('time', () => {
       '2026-12-08T15:00:00.000Z',
     );
     expect(parseServiceTime('2026-12-09', 'YYYYMMDD').isValid()).toBe(false);
+  });
+
+  it('parses query dates strictly as KST midnight', () => {
+    for (const input of ['202601', '2026-01', '20260101', '2026-01-01']) {
+      expect(parseServiceDate(input).toISOString()).toBe(
+        '2025-12-31T15:00:00.000Z',
+      );
+    }
+    for (const input of ['2026/01/01', '2026-1', 'Jan 1 2026', '']) {
+      expect(parseServiceDate(input).isValid()).toBe(false);
+    }
   });
 });

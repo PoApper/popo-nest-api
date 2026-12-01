@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import { ReserveEquipService } from 'src/popo/reservation/equip/reserve.equip.service';
-import { serviceNow, toServiceTime } from '../common/time';
+import { parseServiceDate, serviceNow } from '../common/time';
 import { inDateRange, inServiceRange } from '../common/date-range';
 import { Public } from '../common/public-guard.decorator';
 
@@ -29,8 +29,8 @@ export class ReservationEquipmentStatisticsController {
   })
   @Get()
   async getEquipReservationCounts(@Query() query) {
-    const query_start = toServiceTime(query.start);
-    const query_end = toServiceTime(query.end);
+    const query_start = parseServiceDate(query.start);
+    const query_end = parseServiceDate(query.end);
 
     const data = {};
     const query_idx = query_start;

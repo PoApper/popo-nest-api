@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 
-import { serviceNow, toServiceTime } from '../common/time';
+import { parseServiceDate, serviceNow } from '../common/time';
 import { inDateRange, inServiceRange } from '../common/date-range';
 import { UserService } from '../popo/user/user.service';
 import { Public } from '../common/public-guard.decorator';
@@ -29,8 +29,8 @@ export class UserStatisticsController {
   })
   @Get()
   async getUserRegisterStatistics(@Query() query) {
-    const query_start = toServiceTime(query.start);
-    const query_end = toServiceTime(query.end);
+    const query_start = parseServiceDate(query.start);
+    const query_end = parseServiceDate(query.end);
 
     const data = {};
     const query_idx = query_start;
