@@ -9,7 +9,7 @@ import { JwtModule } from '@nestjs/jwt';
 import configurations from 'src/config/configurations';
 import { UserService } from 'src/popo/user/user.service';
 import { UserModule } from 'src/popo/user/user.module';
-import { TestUtils } from 'src/utils/test-utils';
+import { guardTransactionConnection, TestUtils } from 'src/utils/test-utils';
 import { JwtPayload } from 'src/auth/strategies/jwt.payload';
 import { UserType } from 'src/popo/user/user.meta';
 import { MailService } from 'src/mail/mail.service';
@@ -917,33 +917,23 @@ describe('ReservePlaceModule - Integration Test', () => {
       });
 
       it('should validate and load notification users on the transaction connection', async () => {
-        const externalReads = [
-          jest.spyOn(placeService, 'findOneByUuidOrFail'),
-          jest.spyOn(userService, 'findOneByUuidOrFail'),
-          jest.spyOn(userService, 'findOneByUuid'),
-          jest.spyOn(app.get(DataSource).getRepository(ReservePlace), 'find'),
-        ];
-        for (const spy of externalReads) {
-          spy.mockRejectedValue(
-            new Error('External connection must not be used'),
-          );
-        }
+        const guard = guardTransactionConnection(app.get(DataSource));
         try {
           const result = await reservePlaceController.acceptAllStatus(
             { uuidList: [independentReservation.uuid] },
             'true',
           );
+          expect(guard.violations).toEqual([]);
           expect(result.acceptedUuidList).toEqual([
             independentReservation.uuid,
           ]);
-          externalReads.forEach((spy) => expect(spy).not.toHaveBeenCalled());
           expect(mailService.sendReservationPatchMail).toHaveBeenCalledWith(
             testUserJwt.email,
             independentReservation.title,
             ReservationStatus.accept,
           );
         } finally {
-          externalReads.forEach((spy) => spy.mockRestore());
+          guard.restore();
         }
       });
 

@@ -16,7 +16,7 @@ import { EquipModule } from 'src/popo/equip/equip.module';
 import { EquipService } from 'src/popo/equip/equip.service';
 import { Equip } from 'src/popo/equip/equip.entity';
 import { EquipOwner } from 'src/popo/equip/equip.meta';
-import { TestUtils } from 'src/utils/test-utils';
+import { guardTransactionConnection, TestUtils } from 'src/utils/test-utils';
 import { JwtPayload } from 'src/auth/strategies/jwt.payload';
 import { SettingService } from 'src/popo/setting/setting.service';
 import { MailService } from 'src/mail/mail.service';
@@ -293,30 +293,21 @@ describe('ReserveEquip - Bulk accept & filters', () => {
       const reservation = await saveReservation({
         title: 'Transaction connection',
       });
-      const externalReads = [
-        jest.spyOn(equipService, 'findByIds'),
-        jest.spyOn(userService, 'findOneByUuid'),
-        jest.spyOn(reserveEquipRepo, 'find'),
-      ];
-      for (const spy of externalReads) {
-        spy.mockRejectedValue(
-          new Error('External connection must not be used'),
-        );
-      }
+      const guard = guardTransactionConnection(app.get(DataSource));
       try {
         const result = await controller.acceptAllStatus(
           { uuidList: [reservation.uuid] },
           'true',
         );
+        expect(guard.violations).toEqual([]);
         expect(result.acceptedUuidList).toEqual([reservation.uuid]);
-        externalReads.forEach((spy) => expect(spy).not.toHaveBeenCalled());
         expect(mailService.sendReservationPatchMail).toHaveBeenCalledWith(
           testUserJwt.email,
           reservation.title,
           ReservationStatus.accept,
         );
       } finally {
-        externalReads.forEach((spy) => spy.mockRestore());
+        guard.restore();
       }
     });
 
