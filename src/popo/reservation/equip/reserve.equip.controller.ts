@@ -22,13 +22,13 @@ import {
 import { ReserveEquip } from './reserve.equip.entity';
 import { EquipOwner } from '../../equip/equip.meta';
 import { MailService } from '../../../mail/mail.service';
-import { ReservationStatus } from '../reservation.meta';
+import { compareByCreatedAt, ReservationStatus } from '../reservation.meta';
 import { UserType } from '../../user/user.meta';
 import { Roles } from '../../../auth/authroization/roles.decorator';
 import { RolesGuard } from '../../../auth/authroization/roles.guard';
 import { EquipService } from '../../equip/equip.service';
 import { JwtPayload } from '../../../auth/strategies/jwt.payload';
-import * as moment from 'moment-timezone';
+import { serviceNow } from '../../../common/time';
 import { EntityManager } from 'typeorm';
 import { Public } from 'src/common/public-guard.decorator';
 import { User } from 'src/popo/common/user.decorator';
@@ -237,7 +237,7 @@ export class ReserveEquipController {
       if (reservation.bookerId == user.uuid) {
         // if the reservation is in the past, deny delete
         const reservationEndTime = reservation.date + reservation.endTime;
-        const currentTime = moment().tz('Asia/Seoul').format('YYYYMMDDHHmm');
+        const currentTime = serviceNow().format('YYYYMMDDHHmm');
 
         if (reservationEndTime < currentTime) {
           throw new BadRequestException('Cannot delete past reservation');
@@ -318,8 +318,7 @@ export class ReserveEquipController {
       reservations.push(reservation);
     }
 
-    // 먼저 생성된 예약을 먼저 처리한다.
-    reservations.sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1));
+    reservations.sort(compareByCreatedAt);
 
     const updatedUserList: {
       email: string;

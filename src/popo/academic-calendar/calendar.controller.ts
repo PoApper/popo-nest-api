@@ -10,12 +10,12 @@ import {
 } from '@nestjs/common';
 import { ApiBody, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 
+import { serviceNow } from '../../common/time';
 import { CalendarService } from './calendar.service';
 import { CalendarDto } from './calendar.dto';
 import { Roles } from 'src/auth/authroization/roles.decorator';
 import { RolesGuard } from 'src/auth/authroization/roles.guard';
 import { UserType } from 'src/popo/user/user.meta';
-import * as moment from 'moment';
 import { Public } from '../../common/public-guard.decorator';
 
 @ApiTags('Calendar')
@@ -41,7 +41,7 @@ export class CalendarController {
   @Public()
   @Get('get-next-event')
   async getNextEvent() {
-    const today = moment().format('YYYY-MM-DD');
+    const today = serviceNow().format('YYYY-MM-DD');
     const events = await this.calendarService.findEventAfter(today);
     return events[0];
   }

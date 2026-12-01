@@ -9,8 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import * as moment from 'moment';
 
+import { serviceNow } from '../../common/time';
 import { PlaceService } from './place.service';
 import { PlaceDto, PlaceImageDto } from './place.dto';
 import { PlaceRegion } from './place.meta';
@@ -45,7 +45,7 @@ export class PlaceController {
   @FileBody('image')
   async uploadImage(@Param('uuid') uuid: string, @Body() dto: PlaceImageDto) {
     const image_url = await this.fileService.uploadFile(
-      `place/${uuid}/${moment().format('YYYY-MM-DD/HH:mm:ss')}`,
+      `place/${uuid}/${serviceNow().format('YYYY-MM-DD/HH:mm:ss')}`,
       dto.image,
     );
     await this.placeService.updateImageUrl(uuid, image_url);

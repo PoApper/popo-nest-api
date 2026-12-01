@@ -20,14 +20,14 @@ import {
   SkippedPlaceReservationDto,
 } from './reserve.place.dto';
 import { MailService } from '../../../mail/mail.service';
-import { ReservationStatus } from '../reservation.meta';
+import { compareByCreatedAt, ReservationStatus } from '../reservation.meta';
 import { UserType } from '../../user/user.meta';
 import { Roles } from '../../../auth/authroization/roles.decorator';
 import { RolesGuard } from '../../../auth/authroization/roles.guard';
 import { PlaceService } from '../../place/place.service';
 import { JwtPayload } from '../../../auth/strategies/jwt.payload';
 import { ReservePlace } from './reserve.place.entity';
-import * as moment from 'moment-timezone';
+import { serviceNow } from '../../../common/time';
 import { Public } from 'src/common/public-guard.decorator';
 import { User } from 'src/popo/common/user.decorator';
 import { User as UserEntity } from '../../user/user.entity';
@@ -299,8 +299,7 @@ export class ReservePlaceController {
       reservations.push(reservation);
     }
 
-    // early created reservation should be processed first
-    reservations.sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1));
+    reservations.sort(compareByCreatedAt);
 
     const updatedUserList: {
       email: string;
@@ -523,7 +522,7 @@ export class ReservePlaceController {
       if (reservation.bookerId === user.uuid) {
         // if the reservation is in the past, deny delete
         const reservationEndTime = reservation.date + reservation.endTime;
-        const currentTime = moment().tz('Asia/Seoul').format('YYYYMMDDHHmm');
+        const currentTime = serviceNow().format('YYYYMMDDHHmm');
 
         if (reservationEndTime < currentTime) {
           throw new BadRequestException('Cannot delete past reservation');

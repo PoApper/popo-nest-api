@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, MoreThanOrEqual, Repository } from 'typeorm';
-import * as moment from 'moment-timezone';
 
+import { serviceNow } from '../../common/time';
 import { Notice } from './notice.entity';
 import { NoticeDto } from './notice.dto';
 
@@ -34,7 +34,7 @@ export class NoticeService {
   }
 
   findActive() {
-    const now = moment().tz('Asia/Seoul').format('YYYY-MM-DD HH:mm:ss');
+    const now = serviceNow().format('YYYY-MM-DD HH:mm:ss');
     return this.noticeRepo.find({
       where: {
         startDatetime: LessThan(now),
