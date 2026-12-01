@@ -11,8 +11,8 @@ import {
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { Between } from 'typeorm';
-import * as moment from 'moment';
 
+import { serviceNow } from '../../../common/time';
 import { IntroStudentAssociationService } from './intro.student_association.service';
 import {
   CreateIntroStudentAssociationDto,
@@ -55,7 +55,7 @@ export class IntroStudentAssociationController {
     @Body() dto: StudentAssociationImageDto,
   ) {
     const image_url = await this.fileService.uploadFile(
-      `student_association/${uuid}/${moment().format('YYYY-MM-DD/HH:mm:ss')}`,
+      `student_association/${uuid}/${serviceNow().format('YYYY-MM-DD/HH:mm:ss')}`,
       dto.image,
     );
     await this.introStudentAssociationService.updateImageUrl(uuid, image_url);
@@ -74,8 +74,8 @@ export class IntroStudentAssociationController {
     return this.introStudentAssociationService.find({
       where: {
         updatedAt: Between(
-          moment().startOf('day').toDate(),
-          moment().endOf('day').toDate(),
+          serviceNow().startOf('day').toDate(),
+          serviceNow().endOf('day').toDate(),
         ),
       },
     });

@@ -1,0 +1,34 @@
+import { parseServiceTime, serviceNow, toServiceTime } from './time';
+
+describe('time', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('runs tests in a time zone other than UTC and KST', () => {
+    expect(new Date('2026-01-15T00:00:00Z').getTimezoneOffset()).not.toBe(0);
+    expect(new Date('2026-01-15T00:00:00Z').getTimezoneOffset()).not.toBe(-540);
+  });
+
+  it('reports the current time in KST regardless of process TZ', () => {
+    jest.useFakeTimers({ now: new Date('2026-12-08T16:30:00Z') });
+
+    expect(serviceNow().format('YYYY-MM-DD HH:mm')).toBe('2026-12-09 01:30');
+    expect(serviceNow().startOf('day').toISOString()).toBe(
+      '2026-12-08T15:00:00.000Z',
+    );
+  });
+
+  it('reads offset-less strings as KST and keeps instants as instants', () => {
+    expect(toServiceTime('2026-12-09').toISOString()).toBe(
+      '2026-12-08T15:00:00.000Z',
+    );
+    expect(toServiceTime(new Date('2026-12-08T16:30:00Z')).format('HHmm')).toBe(
+      '0130',
+    );
+    expect(parseServiceTime('20261209', 'YYYYMMDD').toISOString()).toBe(
+      '2026-12-08T15:00:00.000Z',
+    );
+    expect(parseServiceTime('2026-12-09', 'YYYYMMDD').isValid()).toBe(false);
+  });
+});

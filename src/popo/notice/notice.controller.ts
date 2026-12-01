@@ -10,8 +10,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import * as moment from 'moment';
 
+import { serviceNow } from '../../common/time';
 import { NoticeService } from './notice.service';
 import { NoticeDto, NoticeImageDto } from './notice.dto';
 import { UserType } from '../user/user.meta';
@@ -45,7 +45,7 @@ export class NoticeController {
   @FileBody('image')
   async uploadImage(@Param('id') id: number, @Body() dto: NoticeImageDto) {
     const image_url = await this.fileService.uploadFile(
-      `notice/${id}/${moment().format('YYYY-MM-DD/HH:mm:ss')}`,
+      `notice/${id}/${serviceNow().format('YYYY-MM-DD/HH:mm:ss')}`,
       dto.image,
     );
     await this.noticeService.updateImageUrl(id, image_url);
