@@ -207,10 +207,13 @@ describe('MailService', () => {
         title: '제목',
         date: '2024-01-01',
         startTime: '10:00',
-        end_time: '11:00',
+        endTime: '11:00',
       } as any,
     );
     expect(mailerMock.sendMail).toHaveBeenCalledTimes(1);
+    const { html } = mailerMock.sendMail.mock.calls[0][0];
+    expect(html).toContain('2024-01-01 - 10:00 ~ 11:00');
+    expect(html).not.toContain('undefined');
   });
 
   it('sendEquipReserveCreateMailToStaff falls back to ADMIN_EMAIL when recipient invalid', async () => {
@@ -223,7 +226,7 @@ describe('MailService', () => {
         title: '제목',
         date: '2024-01-01',
         startTime: '10:00',
-        end_time: '11:00',
+        endTime: '11:00',
       } as any,
     );
     expect(mailerMock.sendMail).toHaveBeenCalledTimes(1);

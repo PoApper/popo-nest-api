@@ -285,7 +285,7 @@ export class MailService {
             .join(', ')}에 대한 예약 "<strong>${reservation.title}</strong>"(${
             reservation.date
           } - ${reservation.startTime} ~ ${
-            reservation.end_time
+            reservation.endTime
           })이/가 생성 되었습니다.</p>
           <p>장비 예약 담당자 님은 예약을 확인하고 처리해주세요 🙏</p>
         </body>
