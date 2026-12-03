@@ -5,6 +5,7 @@ import {
   DataSource,
   DeepPartial,
   EntityManager,
+  FindOptionsOrder,
   In,
   MoreThanOrEqual,
   Repository,
@@ -28,6 +29,18 @@ import {
 import { UserType } from 'src/popo/user/user.meta';
 import { User } from '../../user/user.entity';
 import { Place } from '../../place/place.entity';
+import {
+  normalizeReservationPagination,
+  PLACE_CALENDAR_MAX_TAKE,
+  RESERVATION_LIST_MAX_TAKE,
+} from '../reservation.pagination';
+import { serviceNow } from '../../../common/time';
+
+const PLACE_NAME_LIST_ORDER: FindOptionsOrder<ReservePlace> = {
+  date: 'ASC',
+  startTime: 'ASC',
+  uuid: 'ASC',
+};
 
 const Message = {
   NOT_EXISTING_USER: "There's no such user.",
@@ -244,18 +257,14 @@ export class ReservePlaceService {
 
   findAllWithRelations(
     filter: PlaceReservationFilterDto = {},
-    pagination: { skip?: number; take?: number } = {},
+    pagination: { skip?: unknown; take?: unknown } = {},
   ) {
+    const { skip, take } = normalizeReservationPagination(pagination);
     const query = this.createFilteredQuery(filter).select([
       'reservation',
       'place',
       'booker.uuid',
-      'booker.email',
       'booker.name',
-      'booker.userType',
-      'booker.userStatus',
-      'booker.createdAt',
-      'booker.lastLoginAt',
     ]);
 
     // uuid breaks ties so that rows sharing the sort key keep a stable order
@@ -270,14 +279,7 @@ export class ReservePlaceService {
     }
     query.addOrderBy('reservation.uuid', direction);
 
-    if (pagination.skip) {
-      query.skip(pagination.skip);
-    }
-    if (pagination.take) {
-      query.take(pagination.take);
-    }
-
-    return query.getMany();
+    return query.skip(skip).take(take).getMany();
   }
 
   count(whereOption?: object) {
@@ -354,15 +356,14 @@ export class ReservePlaceService {
       throw new BadRequestException(Message.NOT_EXISTING_PLACE);
     }
 
-    const findOption = {
-      placeId: existPlace.uuid,
-    };
-
-    if (startDate) {
-      findOption['date'] = MoreThanOrEqual(startDate);
-    }
-
-    return this.reservePlaceRepo.findBy(findOption);
+    return this.reservePlaceRepo.find({
+      where: {
+        placeId: existPlace.uuid,
+        date: MoreThanOrEqual(startDate || serviceNow().format('YYYYMMDD')),
+      },
+      order: PLACE_NAME_LIST_ORDER,
+      take: PLACE_CALENDAR_MAX_TAKE,
+    });
   }
 
   async findAllByPlaceNameAndDate(placeName: string, date: string) {
@@ -370,9 +371,13 @@ export class ReservePlaceService {
     if (!existPlace) {
       throw new BadRequestException(Message.NOT_EXISTING_PLACE);
     }
-    return this.reservePlaceRepo.findBy({
-      placeId: existPlace.uuid,
-      date: date,
+    return this.reservePlaceRepo.find({
+      where: {
+        placeId: existPlace.uuid,
+        date: date,
+      },
+      order: PLACE_NAME_LIST_ORDER,
+      take: RESERVATION_LIST_MAX_TAKE,
     });
   }
 

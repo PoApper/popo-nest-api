@@ -31,6 +31,7 @@ import { serviceNow } from '../../../common/time';
 import { Public } from 'src/common/public-guard.decorator';
 import { User } from 'src/popo/common/user.decorator';
 import { User as UserEntity } from '../../user/user.entity';
+import { toPublicReservations } from '../reservation.response';
 
 @ApiTags('Reservation - Place')
 @Controller('reservation-place')
@@ -120,7 +121,7 @@ export class ReservePlaceController {
     @Query('orderBy') orderBy?: 'createdAt' | 'date',
     @Query('orderDirection') orderDirection?: 'ASC' | 'DESC',
   ) {
-    return this.reservePlaceService.findAllWithRelations(
+    const reservations = await this.reservePlaceService.findAllWithRelations(
       {
         status: status as ReservationStatus,
         date,
@@ -134,6 +135,7 @@ export class ReservePlaceController {
       },
       { skip, take },
     );
+    return toPublicReservations(reservations);
   }
 
   @ApiCookieAuth()
@@ -238,7 +240,9 @@ export class ReservePlaceController {
       placeName,
       startDate,
     );
-    return this.reservePlaceService.joinBooker(existReservations);
+    return toPublicReservations(
+      await this.reservePlaceService.joinBooker(existReservations),
+    );
   }
 
   @ApiCookieAuth()
@@ -250,7 +254,9 @@ export class ReservePlaceController {
   ) {
     const existReservations =
       await this.reservePlaceService.findAllByPlaceNameAndDate(placeName, date);
-    return this.reservePlaceService.joinBooker(existReservations);
+    return toPublicReservations(
+      await this.reservePlaceService.joinBooker(existReservations),
+    );
   }
 
   @ApiCookieAuth()

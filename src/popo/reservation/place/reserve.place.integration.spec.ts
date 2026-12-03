@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { INestApplication } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, SelectQueryBuilder } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { JwtModule } from '@nestjs/jwt';
 
@@ -27,6 +27,7 @@ import {
 } from './reserve.place.dto';
 import { ReservationStatus } from '../reservation.meta';
 import { ReservePlace } from './reserve.place.entity';
+import { RESERVATION_LIST_MAX_TAKE } from '../reservation.pagination';
 import { Place } from 'src/popo/place/place.entity';
 
 describe('ReservePlaceModule - Integration Test', () => {
@@ -255,10 +256,9 @@ describe('ReservePlaceModule - Integration Test', () => {
       result.forEach((reservation) => {
         expect(reservation.booker).toBeDefined();
         expect(reservation.place).toBeDefined();
-        expect(reservation.booker.password).toBeUndefined();
-        expect(reservation.booker.cryptoSalt).toBeUndefined();
-        expect(reservation.booker.hashedRefreshToken).toBeUndefined();
-        expect(reservation.booker.refreshTokenExpiresAt).toBeUndefined();
+        expect(Object.keys(reservation.booker)).toEqual(['name']);
+        expect('bookerId' in reservation).toBe(false);
+        expect('phone' in reservation).toBe(false);
       });
     });
 
@@ -298,6 +298,38 @@ describe('ReservePlaceModule - Integration Test', () => {
       expect(result).toBeDefined();
       expect(Array.isArray(result)).toBe(true);
       expect(result.length).toBeLessThanOrEqual(1);
+    });
+
+    it('caps the list at 500 rows when take is missing or too large', async () => {
+      const takeSpy = jest.spyOn(SelectQueryBuilder.prototype, 'take');
+      try {
+        await reservePlaceController.getAll(null, null, null, null);
+        expect(takeSpy).toHaveBeenLastCalledWith(RESERVATION_LIST_MAX_TAKE);
+
+        await reservePlaceController.getAll(
+          null,
+          null,
+          null,
+          '100000' as unknown as number,
+        );
+        expect(takeSpy).toHaveBeenLastCalledWith(RESERVATION_LIST_MAX_TAKE);
+      } finally {
+        takeSpy.mockRestore();
+      }
+    });
+
+    it('should apply take given as a query string', async () => {
+      const all = await reservePlaceController.getAll(null, null, null, null);
+      expect(all.length).toBeGreaterThanOrEqual(2);
+
+      const result = await reservePlaceController.getAll(
+        null,
+        null,
+        '0' as unknown as number,
+        '1' as unknown as number,
+      );
+
+      expect(result).toHaveLength(1);
     });
   });
 
@@ -525,15 +557,26 @@ describe('ReservePlaceModule - Integration Test', () => {
       });
     });
 
-    it('should get reservations by place name', async () => {
+    it('should start from today when no start date is given', async () => {
+      await reservePlaceService.save({
+        placeId: testPlace.uuid,
+        bookerId: testUserJwt.uuid,
+        phone: '010-1234-5678',
+        title: 'Place Name Future Reservation',
+        description: 'Place name future reservation description',
+        date: '20991231',
+        startTime: '1400',
+        endTime: '1600',
+      });
+
       const result = await reservePlaceController.checkByPlaceName(
         'Test Place Name',
         null,
       );
 
-      expect(result).toBeDefined();
-      expect(Array.isArray(result)).toBe(true);
-      expect(result.length).toBeGreaterThanOrEqual(1);
+      const titles = result.map((reservation) => reservation.title);
+      expect(titles).toContain('Place Name Future Reservation');
+      expect(titles).not.toContain('Place Name Reservation 1');
     });
 
     it('should get reservations by place name and start date', async () => {

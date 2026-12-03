@@ -74,7 +74,7 @@ describe('ReservePlaceController (mail integration)', () => {
 
     const result = await controller.getAll(undefined, undefined, 0, 10);
 
-    expect(result).toBe(reservations);
+    expect(result).toEqual([{ uuid: 'r1' }]);
     expect(reservePlaceService.findAllWithRelations).toHaveBeenCalledWith(
       {
         status: undefined,
@@ -91,5 +91,62 @@ describe('ReservePlaceController (mail integration)', () => {
     );
     expect(reservePlaceService.joinBooker).not.toHaveBeenCalled();
     expect(reservePlaceService.joinPlace).not.toHaveBeenCalled();
+  });
+
+  describe('public reservation lists expose only the booker name', () => {
+    const booker = {
+      uuid: 'user-1',
+      email: 'user@example.com',
+      name: '홍길동',
+      userType: 'STUDENT',
+      userStatus: 'ACTIVATED',
+      createdAt: new Date('2026-01-01'),
+      lastLoginAt: new Date('2026-12-01'),
+    };
+    const reservation = () =>
+      ({
+        uuid: 'r1',
+        title: '회의',
+        date: '20261203',
+        bookerId: 'user-1',
+        phone: '010-1234-5678',
+        booker: { ...booker },
+      }) as any;
+    const expected = {
+      uuid: 'r1',
+      title: '회의',
+      date: '20261203',
+      booker: { name: '홍길동' },
+    };
+
+    it('getAll', async () => {
+      reservePlaceService.findAllWithRelations.mockResolvedValue([
+        reservation(),
+      ]);
+
+      await expect(
+        controller.getAll(undefined, undefined, 0, 10),
+      ).resolves.toEqual([expected]);
+    });
+
+    it('checkByPlaceName', async () => {
+      reservePlaceService.findAllByPlaceName.mockResolvedValue([] as any);
+      reservePlaceService.joinBooker.mockResolvedValue([reservation()]);
+
+      await expect(
+        controller.checkByPlaceName('회의실', '20261203'),
+      ).resolves.toEqual([expected]);
+    });
+
+    it('checkByPlaceNameAndDate', async () => {
+      reservePlaceService.findAllByPlaceNameAndDate.mockResolvedValue(
+        [] as any,
+      );
+      reservePlaceService.joinBooker.mockResolvedValue([reservation()]);
+
+      await expect(
+        controller.checkByPlaceNameAndDate('회의실', '20261203'),
+      ).resolves.toEqual([expected]);
+    });
   });
 });
