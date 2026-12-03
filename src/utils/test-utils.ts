@@ -1,6 +1,7 @@
 import { ExecutionContext, Logger } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { JwtService } from '@nestjs/jwt';
+import { DataSource, EntityManager } from 'typeorm';
 import { UserType } from '../popo/user/user.meta';
 import { User } from '../popo/user/user.entity';
 import { UserService } from '../popo/user/user.service';
@@ -133,4 +134,54 @@ export class TestUtils {
   getTestAdminJwtToken(): string {
     return this.testAdminJwtToken;
   }
+}
+
+type RunInTransaction = (manager: EntityManager) => Promise<unknown>;
+type TransactionFn = (...args: unknown[]) => Promise<unknown>;
+
+/**
+ * While a `dataSource.transaction` callback runs, records every query that
+ * would open a connection instead of using the transaction's manager.
+ * SQLite shares one connection, so such a query passes here but blocks on
+ * MySQL once the transaction holds the only pooled connection (#225).
+ */
+export function guardTransactionConnection(dataSource: DataSource) {
+  const violations: string[] = [];
+  let inTransaction = false;
+
+  const createQueryRunner = dataSource.createQueryRunner.bind(dataSource);
+  const runnerSpy = jest
+    .spyOn(dataSource, 'createQueryRunner')
+    .mockImplementation((mode) => {
+      if (inTransaction) {
+        const error = new Error('Query bypassed the transaction connection');
+        violations.push(error.stack ?? error.message);
+        throw error;
+      }
+      return createQueryRunner(mode);
+    });
+
+  const target = dataSource as unknown as { transaction: TransactionFn };
+  const transaction = target.transaction.bind(dataSource) as TransactionFn;
+  const transactionSpy = jest
+    .spyOn(target, 'transaction')
+    .mockImplementation((...args: unknown[]) => {
+      const run = args.pop() as RunInTransaction;
+      return transaction(...args, async (manager: EntityManager) => {
+        inTransaction = true;
+        try {
+          return await run(manager);
+        } finally {
+          inTransaction = false;
+        }
+      });
+    });
+
+  return {
+    violations,
+    restore() {
+      runnerSpy.mockRestore();
+      transactionSpy.mockRestore();
+    },
+  };
 }

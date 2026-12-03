@@ -2,17 +2,13 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ReservePlace } from './reserve.place.entity';
 import {
-  Between,
   DataSource,
   DeepPartial,
   EntityManager,
-  FindOptionsOrder,
-  FindOptionsWhere,
   In,
-  LessThanOrEqual,
-  Like,
   MoreThanOrEqual,
   Repository,
+  SelectQueryBuilder,
 } from 'typeorm';
 import {
   CreateReservePlaceDto,
@@ -30,6 +26,8 @@ import {
   timeStringToMinutes,
 } from '../../../utils/reservation-utils';
 import { UserType } from 'src/popo/user/user.meta';
+import { User } from '../../user/user.entity';
+import { Place } from '../../place/place.entity';
 
 const Message = {
   NOT_EXISTING_USER: "There's no such user.",
@@ -129,7 +127,9 @@ export class ReservePlaceService {
       throw new BadRequestException(Message.NOT_ENOUGH_INFORMATION);
     }
 
-    const targetPlace = await this.placeService.findOneByUuidOrFail(placeId);
+    const targetPlace = manager
+      ? await manager.getRepository(Place).findOneByOrFail({ uuid: placeId })
+      : await this.placeService.findOneByUuidOrFail(placeId);
 
     if (
       !isReservationLeadTimeSatisfied(date, targetPlace.reservationRequiredDays)
@@ -174,7 +174,9 @@ export class ReservePlaceService {
       );
     }
 
-    const booker = await this.userService.findOneByUuidOrFail(bookerId);
+    const booker = manager
+      ? await manager.getRepository(User).findOneByOrFail({ uuid: bookerId })
+      : await this.userService.findOneByUuidOrFail(bookerId);
 
     if (
       targetPlace.region === PlaceRegion.residential_college &&
@@ -240,83 +242,102 @@ export class ReservePlaceService {
     return this.reservePlaceRepo.find(findOptions);
   }
 
+  findAllWithRelations(
+    filter: PlaceReservationFilterDto = {},
+    pagination: { skip?: number; take?: number } = {},
+  ) {
+    const query = this.createFilteredQuery(filter).select([
+      'reservation',
+      'place',
+      'booker.uuid',
+      'booker.email',
+      'booker.name',
+      'booker.userType',
+      'booker.userStatus',
+      'booker.createdAt',
+      'booker.lastLoginAt',
+    ]);
+
+    // uuid breaks ties so that rows sharing the sort key keep a stable order
+    // across pages.
+    const direction = filter.orderDirection === 'ASC' ? 'ASC' : 'DESC';
+    if (filter.orderBy === 'date') {
+      query
+        .orderBy('reservation.date', direction)
+        .addOrderBy('reservation.startTime', direction);
+    } else {
+      query.orderBy('reservation.createdAt', direction);
+    }
+    query.addOrderBy('reservation.uuid', direction);
+
+    if (pagination.skip) {
+      query.skip(pagination.skip);
+    }
+    if (pagination.take) {
+      query.take(pagination.take);
+    }
+
+    return query.getMany();
+  }
+
   count(whereOption?: object) {
     return this.reservePlaceRepo.count({ where: whereOption });
   }
 
+  countByFilter(filter: PlaceReservationFilterDto = {}) {
+    return this.createFilteredQuery(filter).getCount();
+  }
+
   /**
-   * 관리자 장소 예약 목록의 필터 조건을 TypeORM where 절로 변환한다.
+   * 목록과 개수가 같은 조건을 쓰도록 필터와 JOIN을 한 곳에서 만든다.
    * date 는 'YYYYMMDD' 형태의 문자열 컬럼이라 사전순 비교가 곧 날짜순 비교이다.
    */
-  buildFilterWhereOption(
-    filter: PlaceReservationFilterDto = {},
-  ): FindOptionsWhere<ReservePlace> {
-    const whereOption: FindOptionsWhere<ReservePlace> = {};
+  private createFilteredQuery(
+    filter: PlaceReservationFilterDto,
+  ): SelectQueryBuilder<ReservePlace> {
+    const query = this.reservePlaceRepo
+      .createQueryBuilder('reservation')
+      .innerJoin('reservation.place', 'place')
+      .innerJoin('reservation.booker', 'booker');
 
     if (filter.status) {
-      whereOption.status = filter.status;
+      query.andWhere('reservation.status = :status', {
+        status: filter.status,
+      });
     }
     if (filter.placeId) {
-      whereOption.placeId = filter.placeId;
+      query.andWhere('reservation.placeId = :placeId', {
+        placeId: filter.placeId,
+      });
     }
     if (filter.bookerId) {
-      whereOption.bookerId = filter.bookerId;
+      query.andWhere('reservation.bookerId = :bookerId', {
+        bookerId: filter.bookerId,
+      });
     }
     if (filter.title) {
-      whereOption.title = Like(`%${filter.title}%`);
+      query.andWhere('reservation.title LIKE :title', {
+        title: `%${filter.title}%`,
+      });
     }
 
     // 특정 일자 지정이 기간 지정보다 우선한다.
     if (filter.date) {
-      whereOption.date = filter.date;
-    } else if (filter.startDate && filter.endDate) {
-      whereOption.date = Between(filter.startDate, filter.endDate);
-    } else if (filter.startDate) {
-      whereOption.date = MoreThanOrEqual(filter.startDate);
-    } else if (filter.endDate) {
-      whereOption.date = LessThanOrEqual(filter.endDate);
+      query.andWhere('reservation.date = :date', { date: filter.date });
+    } else {
+      if (filter.startDate) {
+        query.andWhere('reservation.date >= :startDate', {
+          startDate: filter.startDate,
+        });
+      }
+      if (filter.endDate) {
+        query.andWhere('reservation.date <= :endDate', {
+          endDate: filter.endDate,
+        });
+      }
     }
 
-    return whereOption;
-  }
-
-  findByFilter(
-    filter: PlaceReservationFilterDto = {},
-    pagination: { skip?: number; take?: number } = {},
-  ) {
-    const findOption = {
-      where: this.buildFilterWhereOption(filter),
-      order: this.buildFilterOrderOption(filter),
-    };
-
-    if (pagination.skip) {
-      findOption['skip'] = pagination.skip;
-    }
-    if (pagination.take) {
-      findOption['take'] = pagination.take;
-    }
-
-    return this.reservePlaceRepo.find(findOption);
-  }
-
-  countByFilter(filter: PlaceReservationFilterDto = {}) {
-    return this.reservePlaceRepo.count({
-      where: this.buildFilterWhereOption(filter),
-    });
-  }
-
-  /**
-   * 예약 기간 순으로도 정렬할 수 있게 한다. 기본값은 기존 동작(생성일 최신순)을 유지한다.
-   */
-  private buildFilterOrderOption(
-    filter: PlaceReservationFilterDto = {},
-  ): FindOptionsOrder<ReservePlace> {
-    const direction = filter.orderDirection === 'ASC' ? 'ASC' : 'DESC';
-
-    if (filter.orderBy === 'date') {
-      return { date: direction, startTime: direction };
-    }
-    return { createdAt: direction };
+    return query;
   }
 
   findOneByUuid(uuid: string) {

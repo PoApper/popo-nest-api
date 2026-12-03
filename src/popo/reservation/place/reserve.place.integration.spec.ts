@@ -2,14 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { INestApplication } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { JwtModule } from '@nestjs/jwt';
 
 import configurations from 'src/config/configurations';
 import { UserService } from 'src/popo/user/user.service';
 import { UserModule } from 'src/popo/user/user.module';
-import { TestUtils } from 'src/utils/test-utils';
+import { guardTransactionConnection, TestUtils } from 'src/utils/test-utils';
 import { JwtPayload } from 'src/auth/strategies/jwt.payload';
 import { UserType } from 'src/popo/user/user.meta';
 import { MailService } from 'src/mail/mail.service';
@@ -252,6 +252,14 @@ describe('ReservePlaceModule - Integration Test', () => {
       expect(result).toBeDefined();
       expect(Array.isArray(result)).toBe(true);
       expect(result.length).toBeGreaterThanOrEqual(2);
+      result.forEach((reservation) => {
+        expect(reservation.booker).toBeDefined();
+        expect(reservation.place).toBeDefined();
+        expect(reservation.booker.password).toBeUndefined();
+        expect(reservation.booker.cryptoSalt).toBeUndefined();
+        expect(reservation.booker.hashedRefreshToken).toBeUndefined();
+        expect(reservation.booker.refreshTokenExpiresAt).toBeUndefined();
+      });
     });
 
     it('should get reservations by status', async () => {
@@ -888,18 +896,67 @@ describe('ReservePlaceModule - Integration Test', () => {
         ).toBe(ReservationStatus.in_process);
       });
 
+      it('should not abort the whole batch when the first reservation is not acceptable', async () => {
+        // 겹치는 예약을 먼저 승인해두면, 그 뒤 일괄 승인에서는 해당 건만 건너뛰어야 한다.
+        await reservePlaceService.updateStatus(
+          earlierReservation.uuid,
+          ReservationStatus.accept,
+        );
+
+        const dto: AcceptPlaceReservationListDto = {
+          uuidList: [overlappingReservation.uuid, independentReservation.uuid],
+        };
+
+        const result = await reservePlaceController.acceptAllStatus(
+          dto,
+          'false',
+        );
+
+        expect(result.skippedCount).toBe(1);
+        expect(result.acceptedUuidList).toEqual([independentReservation.uuid]);
+      });
+
+      it('should validate and load notification users on the transaction connection', async () => {
+        const guard = guardTransactionConnection(app.get(DataSource));
+        try {
+          const result = await reservePlaceController.acceptAllStatus(
+            { uuidList: [independentReservation.uuid] },
+            'true',
+          );
+          expect(guard.violations).toEqual([]);
+          expect(result.acceptedUuidList).toEqual([
+            independentReservation.uuid,
+          ]);
+          expect(mailService.sendReservationPatchMail).toHaveBeenCalledWith(
+            testUserJwt.email,
+            independentReservation.title,
+            ReservationStatus.accept,
+          );
+        } finally {
+          guard.restore();
+        }
+      });
+
       it('should run the availability check inside the bulk-accept transaction', async () => {
-        // sqlite 테스트 DB는 연결이 하나라 트랜잭션 밖 조회도 미커밋 변경을 본다. MySQL 버그를 재현할 수 없어 manager 전달을 직접 확인한다.
+        // SQLite는 외부 조회도 같은 연결을 공유하므로 활성 manager 전달을 별도로 확인한다.
         const original =
           reservePlaceService.isReservationConcurrent.bind(reservePlaceService);
         const seenInTransaction: boolean[] = [];
         const spy = jest
           .spyOn(reservePlaceService, 'isReservationConcurrent')
-          .mockImplementation(async (...args) => {
-            const manager = (args as unknown[])[5] as EntityManager | undefined;
-            seenInTransaction.push(!!manager?.queryRunner?.isTransactionActive);
-            return original(...args);
-          });
+          .mockImplementation(
+            async (
+              ...args: Parameters<
+                ReservePlaceService['isReservationConcurrent']
+              >
+            ) => {
+              const manager = args[5];
+              seenInTransaction.push(
+                !!manager?.queryRunner?.isTransactionActive,
+              );
+              return original(...args);
+            },
+          );
 
         try {
           await reservePlaceController.acceptAllStatus(
@@ -1190,6 +1247,40 @@ describe('ReservePlaceModule - Integration Test', () => {
 
       expect(totalCount).toBe(3);
       expect(placeACount).toBe(2);
+    });
+
+    it('should page through createdAt ties in uuid order', async () => {
+      const repo = app.get(DataSource).getRepository(ReservePlace);
+      const all = await repo.find();
+      await repo.update(
+        all.map(({ uuid }) => uuid),
+        { createdAt: new Date('2024-12-01T00:00:00Z') },
+      );
+      const uuids = all.map(({ uuid }) => uuid).sort();
+
+      for (const [direction, expected] of [
+        ['ASC', uuids],
+        ['DESC', [...uuids].reverse()],
+      ] as const) {
+        const paged = [];
+        for (let skip = 0; skip < uuids.length; skip++) {
+          const page = await reservePlaceController.getAll(
+            null,
+            null,
+            skip,
+            1,
+            null,
+            null,
+            null,
+            null,
+            null,
+            'createdAt',
+            direction,
+          );
+          paged.push(...page.map(({ uuid }) => uuid));
+        }
+        expect(paged).toEqual(expected);
+      }
     });
   });
 
