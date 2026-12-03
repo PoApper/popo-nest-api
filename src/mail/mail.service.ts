@@ -3,7 +3,14 @@ import { MailerService } from '@nestjs-modules/mailer';
 import * as EmailValidator from 'email-validator';
 import { Equip } from '../popo/equip/equip.entity';
 import { Place } from '../popo/place/place.entity';
+import { ReserveEquip } from '../popo/reservation/equip/reserve.equip.entity';
+import { ReservePlace } from '../popo/reservation/place/reserve.place.entity';
 import { ConfigService } from '@nestjs/config';
+
+type ReservationMailFields = 'title' | 'date' | 'startTime' | 'endTime';
+type PlaceReservationMail = Pick<ReservePlace, ReservationMailFields>;
+type EquipReservationMail = Pick<ReserveEquip, ReservationMailFields>;
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -99,7 +106,7 @@ export class MailService {
   async sendPlaceReserveCreateMailToBooker(
     recipient_email: string,
     place: Place,
-    reservation,
+    reservation: PlaceReservationMail,
   ) {
     if (!EmailValidator.validate(recipient_email)) {
       throw new BadRequestException(`invalid booker email: ${recipient_email}`);
@@ -152,7 +159,7 @@ export class MailService {
   async sendPlaceReserveCreateMailToStaff(
     recipient_email: string,
     place: Place,
-    reservation,
+    reservation: PlaceReservationMail,
   ) {
     const host_domain = this.getHostDomain();
     const subject =
@@ -205,7 +212,7 @@ export class MailService {
   // TODO: refactor date and time format
   async sendEquipReserveCreateMailToBooker(
     recipient_email: string,
-    reservation,
+    reservation: EquipReservationMail,
   ) {
     if (!EmailValidator.validate(recipient_email)) {
       throw new BadRequestException(`invalid booker email: ${recipient_email}`);
@@ -254,7 +261,7 @@ export class MailService {
   async sendEquipReserveCreateMailToStaff(
     recipient_email: string,
     equipments: Equip[],
-    reservation,
+    reservation: EquipReservationMail,
   ) {
     const host_domain = this.getHostDomain();
     const subject =
@@ -285,7 +292,7 @@ export class MailService {
             .join(', ')}에 대한 예약 "<strong>${reservation.title}</strong>"(${
             reservation.date
           } - ${reservation.startTime} ~ ${
-            reservation.end_time
+            reservation.endTime
           })이/가 생성 되었습니다.</p>
           <p>장비 예약 담당자 님은 예약을 확인하고 처리해주세요 🙏</p>
         </body>

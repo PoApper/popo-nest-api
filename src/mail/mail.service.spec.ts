@@ -7,6 +7,17 @@ import { ConfigService } from '@nestjs/config';
 describe('MailService', () => {
   let mailService: MailService;
   const mailerMock = { sendMail: jest.fn().mockResolvedValue({}) };
+  const reservation = {
+    title: '제목',
+    date: '2024-01-01',
+    startTime: '10:00',
+    endTime: '11:00',
+  };
+  const expectReservationTime = () => {
+    const { html } = mailerMock.sendMail.mock.calls[0][0];
+    expect(html).toContain('2024-01-01 - 10:00 ~ 11:00');
+    expect(html).not.toContain('undefined');
+  };
   const configMock = {
     get: jest.fn((key: string) => (key === 'NODE_ENV' ? 'dev' : undefined)),
   } as unknown as ConfigService;
@@ -140,12 +151,7 @@ describe('MailService', () => {
       mailService.sendPlaceReserveCreateMailToBooker(
         'invalid-email',
         { name: '장소' } as any,
-        {
-          title: '제목',
-          date: '2024-01-01',
-          startTime: '10:00',
-          endTime: '11:00',
-        } as any,
+        reservation,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
@@ -154,12 +160,7 @@ describe('MailService', () => {
     await mailService.sendPlaceReserveCreateMailToBooker(
       'user@example.com',
       { name: '장소' } as any,
-      {
-        title: '제목',
-        date: '2024-01-01',
-        startTime: '10:00',
-        endTime: '11:00',
-      } as any,
+      reservation,
     );
     expect(mailerMock.sendMail).toHaveBeenCalledTimes(1);
     expect(mailerMock.sendMail).toHaveBeenCalledWith(
@@ -170,47 +171,50 @@ describe('MailService', () => {
         html: expect.stringContaining('제목'),
       }),
     );
+    expectReservationTime();
   });
 
   it('sendPlaceReserveCreateMailToStaff sends when recipient email is valid', async () => {
     await mailService.sendPlaceReserveCreateMailToStaff(
       'staff@example.com',
       { name: '장소' } as any,
-      {
-        title: '제목',
-        date: '2024-01-01',
-        startTime: '10:00',
-        endTime: '11:00',
-      } as any,
+      reservation,
     );
     expect(mailerMock.sendMail).toHaveBeenCalledTimes(1);
+    expectReservationTime();
   });
 
   // env-specific behavior is covered by mail.env.spec.ts
 
   it('sendEquipReserveCreateMailToBooker validates email', async () => {
     await expect(
-      mailService.sendEquipReserveCreateMailToBooker('invalid-email', {
-        title: '제목',
-        date: '2024-01-01',
-        startTime: '10:00',
-        endTime: '11:00',
-      } as any),
+      mailService.sendEquipReserveCreateMailToBooker(
+        'invalid-email',
+        reservation,
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('sendEquipReserveCreateMailToBooker sends expected payload with valid email', async () => {
+    await mailService.sendEquipReserveCreateMailToBooker(
+      'user@example.com',
+      reservation,
+    );
+    expect(mailerMock.sendMail).toHaveBeenCalledTimes(1);
+    expect(mailerMock.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'user@example.com' }),
+    );
+    expectReservationTime();
   });
 
   it('sendEquipReserveCreateMailToStaff sends when recipient email is valid', async () => {
     await mailService.sendEquipReserveCreateMailToStaff(
       'staff@example.com',
       [{ name: '장비A' }] as any,
-      {
-        title: '제목',
-        date: '2024-01-01',
-        startTime: '10:00',
-        end_time: '11:00',
-      } as any,
+      reservation,
     );
     expect(mailerMock.sendMail).toHaveBeenCalledTimes(1);
+    expectReservationTime();
   });
 
   it('sendEquipReserveCreateMailToStaff falls back to ADMIN_EMAIL when recipient invalid', async () => {
@@ -219,12 +223,7 @@ describe('MailService', () => {
     await mailService.sendEquipReserveCreateMailToStaff(
       'invalid-email',
       [{ name: '장비A' }] as any,
-      {
-        title: '제목',
-        date: '2024-01-01',
-        startTime: '10:00',
-        end_time: '11:00',
-      } as any,
+      reservation,
     );
     expect(mailerMock.sendMail).toHaveBeenCalledTimes(1);
     expect(mailerMock.sendMail).toHaveBeenCalledWith(
