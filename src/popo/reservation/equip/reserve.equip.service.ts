@@ -29,6 +29,7 @@ import {
 } from '../../../utils/reservation-utils';
 import { UserType } from '../../user/user.meta';
 import { Equip } from '../../equip/equip.entity';
+import { normalizeReservationPagination } from '../reservation.pagination';
 
 const Message = {
   NOT_EXISTING_USER: "There's no such user.",
@@ -304,21 +305,13 @@ export class ReserveEquipService {
 
   findByFilter(
     filter: EquipReservationFilterDto = {},
-    pagination: { skip?: number; take?: number } = {},
+    pagination: { skip?: unknown; take?: unknown } = {},
   ) {
-    const findOption = {
+    return this.reserveEquipRepo.find({
       where: this.buildFilterWhereOption(filter),
       order: this.buildFilterOrderOption(filter),
-    };
-
-    if (pagination.skip) {
-      findOption['skip'] = pagination.skip;
-    }
-    if (pagination.take) {
-      findOption['take'] = pagination.take;
-    }
-
-    return this.reserveEquipRepo.find(findOption);
+      ...normalizeReservationPagination(pagination),
+    });
   }
 
   countByFilter(filter: EquipReservationFilterDto = {}) {
@@ -333,9 +326,9 @@ export class ReserveEquipService {
     const direction = filter.orderDirection === 'ASC' ? 'ASC' : 'DESC';
 
     if (filter.orderBy === 'date') {
-      return { date: direction, startTime: direction };
+      return { date: direction, startTime: direction, uuid: direction };
     }
-    return { createdAt: direction };
+    return { createdAt: direction, uuid: direction };
   }
 
   findOneByUuid(uuid: string) {

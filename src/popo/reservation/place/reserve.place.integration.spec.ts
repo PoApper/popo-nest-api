@@ -297,6 +297,20 @@ describe('ReservePlaceModule - Integration Test', () => {
       expect(Array.isArray(result)).toBe(true);
       expect(result.length).toBeLessThanOrEqual(1);
     });
+
+    it('should apply take given as a query string', async () => {
+      const all = await reservePlaceController.getAll(null, null, null, null);
+      expect(all.length).toBeGreaterThanOrEqual(2);
+
+      const result = await reservePlaceController.getAll(
+        null,
+        null,
+        '0' as unknown as number,
+        '1' as unknown as number,
+      );
+
+      expect(result).toHaveLength(1);
+    });
   });
 
   describe('getMyReservation', () => {
