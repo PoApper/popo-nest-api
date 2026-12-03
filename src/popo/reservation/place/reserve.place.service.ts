@@ -31,6 +31,7 @@ import { User } from '../../user/user.entity';
 import { Place } from '../../place/place.entity';
 import {
   normalizeReservationPagination,
+  PLACE_CALENDAR_MAX_TAKE,
   RESERVATION_LIST_MAX_TAKE,
 } from '../reservation.pagination';
 import { serviceNow } from '../../../common/time';
@@ -361,7 +362,7 @@ export class ReservePlaceService {
         date: MoreThanOrEqual(startDate || serviceNow().format('YYYYMMDD')),
       },
       order: PLACE_NAME_LIST_ORDER,
-      take: RESERVATION_LIST_MAX_TAKE,
+      take: PLACE_CALENDAR_MAX_TAKE,
     });
   }
 

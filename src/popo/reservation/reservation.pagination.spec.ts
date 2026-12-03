@@ -2,6 +2,7 @@ import { createMock } from '@golevelup/ts-jest';
 import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   normalizeReservationPagination,
+  PLACE_CALENDAR_MAX_TAKE,
   RESERVATION_LIST_MAX_TAKE,
 } from './reservation.pagination';
 import { ReserveEquipService } from './equip/reserve.equip.service';
@@ -13,8 +14,9 @@ import { EquipService } from '../equip/equip.service';
 import { PlaceService } from '../place/place.service';
 
 describe('normalizeReservationPagination', () => {
-  it('caps lists at 500 rows', () => {
+  it('caps lists at 500 rows and the place calendar at 1000 rows', () => {
     expect(RESERVATION_LIST_MAX_TAKE).toBe(500);
+    expect(PLACE_CALENDAR_MAX_TAKE).toBe(1000);
   });
 
   it.each([
@@ -116,7 +118,7 @@ describe('reservation lists are always capped', () => {
         expect.objectContaining({
           where: { placeId: 'place-1', date: MoreThanOrEqual('20261204') },
           order: { date: 'ASC', startTime: 'ASC', uuid: 'ASC' },
-          take: RESERVATION_LIST_MAX_TAKE,
+          take: PLACE_CALENDAR_MAX_TAKE,
         }),
       );
     });
@@ -127,7 +129,7 @@ describe('reservation lists are always capped', () => {
       expect(repo.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { placeId: 'place-1', date: MoreThanOrEqual('20261201') },
-          take: RESERVATION_LIST_MAX_TAKE,
+          take: PLACE_CALENDAR_MAX_TAKE,
         }),
       );
     });

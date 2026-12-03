@@ -1,4 +1,5 @@
 export const RESERVATION_LIST_MAX_TAKE = 500;
+export const PLACE_CALENDAR_MAX_TAKE = 1000;
 
 export type ReservationPagination = { skip: number; take: number };
 
