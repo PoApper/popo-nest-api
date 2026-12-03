@@ -33,6 +33,7 @@ import {
   normalizeReservationPagination,
   RESERVATION_LIST_MAX_TAKE,
 } from '../reservation.pagination';
+import { serviceNow } from '../../../common/time';
 
 const PLACE_NAME_LIST_ORDER: FindOptionsOrder<ReservePlace> = {
   date: 'ASC',
@@ -354,16 +355,11 @@ export class ReservePlaceService {
       throw new BadRequestException(Message.NOT_EXISTING_PLACE);
     }
 
-    const where = {
-      placeId: existPlace.uuid,
-    };
-
-    if (startDate) {
-      where['date'] = MoreThanOrEqual(startDate);
-    }
-
     return this.reservePlaceRepo.find({
-      where,
+      where: {
+        placeId: existPlace.uuid,
+        date: MoreThanOrEqual(startDate || serviceNow().format('YYYYMMDD')),
+      },
       order: PLACE_NAME_LIST_ORDER,
       take: RESERVATION_LIST_MAX_TAKE,
     });

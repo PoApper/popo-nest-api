@@ -1,5 +1,5 @@
 import { createMock } from '@golevelup/ts-jest';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   normalizeReservationPagination,
   RESERVATION_LIST_MAX_TAKE,
@@ -103,12 +103,30 @@ describe('reservation lists are always capped', () => {
       );
     });
 
-    it('findAllByPlaceName', async () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('findAllByPlaceName starts from today when no start date is given', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-03T15:30:00Z') });
+
       await service.findAllByPlaceName('회의실');
 
       expect(repo.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { placeId: 'place-1' },
+          where: { placeId: 'place-1', date: MoreThanOrEqual('20261204') },
+          order: { date: 'ASC', startTime: 'ASC', uuid: 'ASC' },
+          take: RESERVATION_LIST_MAX_TAKE,
+        }),
+      );
+    });
+
+    it('findAllByPlaceName keeps the given start date', async () => {
+      await service.findAllByPlaceName('회의실', '20261201');
+
+      expect(repo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { placeId: 'place-1', date: MoreThanOrEqual('20261201') },
           take: RESERVATION_LIST_MAX_TAKE,
         }),
       );
