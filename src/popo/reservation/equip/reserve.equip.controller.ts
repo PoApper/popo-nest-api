@@ -33,6 +33,7 @@ import { EntityManager } from 'typeorm';
 import { Public } from 'src/common/public-guard.decorator';
 import { User } from 'src/popo/common/user.decorator';
 import { User as UserEntity } from '../../user/user.entity';
+import { toPublicReservations } from '../reservation.response';
 
 @ApiTags('Reservation - Equipment')
 @Controller('reservation-equip')
@@ -119,7 +120,9 @@ export class ReserveEquipController {
     );
 
     const withBooker = await this.reserveEquipService.joinBooker(reservations);
-    return this.reserveEquipService.joinEquips(withBooker);
+    return toPublicReservations(
+      await this.reserveEquipService.joinEquips(withBooker),
+    );
   }
 
   @ApiCookieAuth()

@@ -250,12 +250,7 @@ export class ReservePlaceService {
       'reservation',
       'place',
       'booker.uuid',
-      'booker.email',
       'booker.name',
-      'booker.userType',
-      'booker.userStatus',
-      'booker.createdAt',
-      'booker.lastLoginAt',
     ]);
 
     // uuid breaks ties so that rows sharing the sort key keep a stable order

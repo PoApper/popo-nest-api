@@ -255,10 +255,8 @@ describe('ReservePlaceModule - Integration Test', () => {
       result.forEach((reservation) => {
         expect(reservation.booker).toBeDefined();
         expect(reservation.place).toBeDefined();
-        expect(reservation.booker.password).toBeUndefined();
-        expect(reservation.booker.cryptoSalt).toBeUndefined();
-        expect(reservation.booker.hashedRefreshToken).toBeUndefined();
-        expect(reservation.booker.refreshTokenExpiresAt).toBeUndefined();
+        expect(Object.keys(reservation.booker)).toEqual(['name']);
+        expect('bookerId' in reservation).toBe(false);
       });
     });
 
