@@ -257,6 +257,7 @@ describe('ReservePlaceModule - Integration Test', () => {
         expect(reservation.place).toBeDefined();
         expect(Object.keys(reservation.booker)).toEqual(['name']);
         expect('bookerId' in reservation).toBe(false);
+        expect('phone' in reservation).toBe(false);
       });
     });
 

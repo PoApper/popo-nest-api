@@ -34,6 +34,7 @@ describe('ReserveEquipController public list', () => {
         uuid: 'r1',
         title: '행사',
         bookerId: 'user-1',
+        phone: '010-1234-5678',
         booker: {
           uuid: 'user-1',
           email: 'user@example.com',

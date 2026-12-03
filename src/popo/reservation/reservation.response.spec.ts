@@ -8,10 +8,12 @@ describe('toPublicReservation', () => {
     const result = toPublicReservation({
       uuid: 'r1',
       bookerId: 'user-1',
+      phone: '010-1234-5678',
       booker: { name: '홍길동', email: 'user@example.com', uuid: 'user-1' },
     });
 
     expect(result).toEqual({ uuid: 'r1', booker: { name: '홍길동' } });
+    expect(JSON.stringify(result)).not.toContain('010-1234-5678');
     expect(JSON.stringify(result)).not.toContain('user-1');
     expect(JSON.stringify(result)).not.toContain('user@example.com');
   });

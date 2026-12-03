@@ -109,6 +109,7 @@ describe('ReservePlaceController (mail integration)', () => {
         title: '회의',
         date: '20261203',
         bookerId: 'user-1',
+        phone: '010-1234-5678',
         booker: { ...booker },
       }) as any;
     const expected = {
